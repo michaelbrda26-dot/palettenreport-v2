@@ -39,14 +39,20 @@ export default async req=>{
 
  const sign=p=>createHmac('sha256',secret).update(p).digest('hex');
 
- const stores=[239,313,466,591,615];
+  .map(s=>s.filialnummer);
  const pin=p=>typeof p==='string'&&/^\d{6}$/.test(p);
  const name=n=>typeof n==='string'&&n.trim().length>0&&n.length<=80;
  const id=s=>typeof s==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);
  const date=s=>typeof s==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s).toISOString().slice(0,10)===s;
    try{
  const b=await req.json();
-
+const stores=(await db('filialen?select=filialnummer'))
+  .map(s=>s.filialnummer);
+    if(b.action==='aktive_filialen'){
+  return out(await db(
+    'filialen?aktiv=eq.true&select=filialnummer&order=filialnummer'
+  ));
+}
  if(b.action==='register'){
  const f=Number(b.filiale);
 
@@ -79,7 +85,7 @@ export default async req=>{
  return out({error:'Eingaben prüfen'},400);
 
  const result=await db(
- 'rpc/benutzer_anmelden','POST',{
+ 'rpc/benutzer_anmelden_v2','POST',{
  p_filiale:f,
  p_vorname:b.vorname.trim(),
  p_nachname:b.nachname.trim(),
@@ -91,12 +97,14 @@ export default async req=>{
 
  const p=Buffer.from(JSON.stringify({
  id:result.id,
- exp:Date.now()+8*3600000
+version:result.session_version,
+exp:Date.now()+8*3600000
  })).toString('base64url');
 
  return out({
  token:p+'.'+sign(p),
  role:result.rolle,
+  pin_aendern:result.pin_aendern,
  filiale:result.filialnummer,
  name:result.vorname+' '+result.nachname
  });
@@ -120,14 +128,52 @@ export default async req=>{
 
  const users=await db(
  'benutzer?id=eq.'+session.id+
- '&select=id,vorname,nachname,rolle,filialnummer,aktiv'
+ '&select=id,vorname,nachname,rolle,filialnummer,aktiv,pin_aendern,session_version,gesperrt_bis'
  );
 
  const u=users[0];
 
- if(!u||!u.aktiv)
- return out({error:'Zugang gesperrt'},403);
+if(!u||!u.aktiv)
+return out({error:'Zugang gesperrt'},403);
 
+if(session.version!==u.session_version)
+return out({error:'Bitte erneut anmelden'},401);
+
+if(u.pin_aendern&&b.action!=='pin_aendern')
+return out({error:'Bitte zuerst PIN ändern'},403);
+
+if(u.gesperrt_bis&&
+Date.parse(u.gesperrt_bis)>Date.now())
+return out({error:'Zugang für 15 Minuten gesperrt'},403);
+
+if(b.action==='pin_aendern'){
+  if(!pin(b.alt)||!pin(b.neu)||
+     b.alt===b.neu||b.neu!==b.neu2)
+    return out({error:'PIN-Eingaben überprüfen'},400);
+
+  const changed=await db(
+    'rpc/pin_aendern_sicher','POST',{
+      p_benutzer:u.id,
+      p_alt:b.alt,
+      p_neu:b.neu,
+      p_version:session.version
+    }
+  );
+
+  if(changed==='gesperrt')
+    return out({error:'Zugang gesperrt'},403);
+
+  if(changed==='falsch')
+    return out({error:'Bisherige PIN falsch'},400);
+
+  if(changed!=='ok')
+    return out({error:'Bitte erneut anmelden'},401);
+
+  return out({
+    message:'PIN erfolgreich geändert',
+    relogin:true
+  });
+}
  const admin=u.rolle==='admin';
  const vl=u.rolle==='vl';
  const fl=u.rolle==='filialleitung';
@@ -209,6 +255,102 @@ export default async req=>{
 
  return out({message:'Filialstatus gespeichert'});
  }
+if(b.action==='benutzer_loeschen'){
+  if(!admin)
+    return out({error:'Keine Berechtigung'},403);
+
+  if(!id(b.id)||b.id===u.id)
+    return out({error:'Benutzer ungültig'},400);
+
+  const deleted=await db(
+    'rpc/benutzer_loeschen','POST',{
+      p_admin:u.id,
+      p_benutzer:b.id
+    }
+  );
+
+  if(!deleted)
+    return out({error:'Löschen nicht möglich'},400);
+
+  return out({message:'Benutzer gelöscht'});
+}if(b.action==='benutzer_anlegen'){
+  if(!admin&&!fl)
+    return out({error:'Keine Berechtigung'},403);
+
+  const r=b.rolle;
+  const f=r==='vl'?null:Number(b.filiale);
+
+  if(!['mitarbeiter','filialleitung','vl'].includes(r)||
+     !name(b.vorname)||!name(b.nachname)||
+     !pin(b.pin))
+    return out({error:'Eingaben prüfen'},400);
+
+  if(r!=='vl'&&!stores.includes(f))
+    return out({error:'Filiale ungültig'},400);
+
+  if(fl&&(r!=='mitarbeiter'||f!==u.filialnummer))
+    return out({error:'Keine Berechtigung'},403);
+
+  await db('rpc/benutzer_anlegen','POST',{
+    p_filiale:f,
+    p_vorname:b.vorname.trim(),
+    p_nachname:b.nachname.trim(),
+    p_rolle:r,
+    p_pin:b.pin
+  });
+
+  return out({message:'Benutzer angelegt'});
+}if(b.action==='pin_reset'){
+  if(!admin&&!fl)
+    return out({error:'Keine Berechtigung'},403);
+
+  if(!id(b.id)||!pin(b.pin)||b.id===u.id)
+    return out({error:'Eingaben prüfen'},400);
+
+  const targets=await db(
+    'benutzer?id=eq.'+b.id+
+    '&select=id,rolle,filialnummer'
+  );
+
+  const t=targets[0];
+
+  if(!t||t.rolle==='admin')
+    return out({error:'Keine Berechtigung'},403);
+
+  if(fl&&(t.rolle!=='mitarbeiter'||
+    t.filialnummer!==u.filialnummer))
+    return out({error:'Keine Berechtigung'},403);
+
+  const reset=await db(
+    'rpc/pin_zuruecksetzen','POST',{
+      p_benutzer:t.id,
+      p_pin:b.pin
+    }
+  );
+
+  if(!reset)
+    return out({error:'PIN-Reset fehlgeschlagen'},400);
+
+  return out({message:'PIN zurückgesetzt'});
+}if(b.action==='filiale_anlegen'){
+  if(!admin)
+    return out({error:'Keine Berechtigung'},403);
+
+  const f=Number(b.filiale);
+
+  if(!Number.isInteger(f)||f<100||f>999)
+    return out({error:'Filialnummer ungültig'},400);
+
+  if(stores.includes(f))
+    return out({error:'Filiale existiert bereits'},400);
+
+  await db('filialen','POST',{
+    filialnummer:f,
+    aktiv:false
+  });
+
+  return out({message:'Filiale angelegt'});
+}
       if(b.action==='benutzer'){
  if(!admin&&!fl)
  return out({error:'Keine Berechtigung'},403);
@@ -231,7 +373,8 @@ export default async req=>{
  b.id===u.id)
  return out({error:'Eingaben prüfen'},400);
 
- let q='benutzer?id=eq.'+b.id;
+ let q='benutzer?id=eq.'+b.id+
+'&rolle=neq.admin';
 
  if(fl)
  q+='&filialnummer=eq.'+u.filialnummer+
