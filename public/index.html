@@ -295,7 +295,39 @@ CSV importieren
 
 <div id="userBox" class="card" hidden>
 <h2>Benutzerverwaltung</h2>
+<button class="green" onclick="showCreateUser()">
+<div id="createUserBox" hidden>
+<h3>Neuen Benutzer anlegen</h3>
 
+<input id="newFirst" placeholder="Vorname">
+
+<input id="newLast" placeholder="Nachname">
+
+<label>Rolle</label>
+<select id="newRole">
+<option value="mitarbeiter">Mitarbeiter</option>
+<option value="filialleitung">Filialleitung</option>
+<option value="vl">Verkaufsleiter</option>
+</select><label>Filiale</label>
+<select id="newStore"></select>
+
+<label>Vorläufige PIN</label>
+<input id="newPin" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="6-stellige PIN">
+
+<button class="green" onclick="createUser()">
+Benutzer speichern
+</button>
+
+<button class="secondary" onclick="hideCreateUser()">
+Abbrechen
+</button>
+
+<p id="createUserMessage"></p>
+</div>
+ Neuen Benutzer erstellen
+</button>
 <button onclick="loadUsers()">
 Benutzer aktualisieren
 </button>
@@ -1073,6 +1105,84 @@ function hidePinChange(){
 
   }catch(e){
     message('pinChangeMessage',
+      e.message,'error');
+  }
+}
+ async function showCreateUser(){
+  $('createUserBox').hidden=false;
+
+  $('newFirst').value='';
+  $('newLast').value='';
+  $('newPin').value='';
+  $('createUserMessage').textContent='';
+
+  $('newRole').value='mitarbeiter';
+
+  for(const o of $('newRole').options){
+    o.disabled=role!=='admin'&&
+    o.value!=='mitarbeiter';
+  }
+    try{
+    const stores=await api('filialen');
+    const sel=$('newStore');
+    sel.innerHTML='';
+
+    for(const s of stores){
+      if(role!=='admin'&&
+      s.filialnummer!==userStore)continue;
+
+      sel.add(new Option(
+        s.filialnummer,
+        s.filialnummer
+      ));
+    }
+  }catch(e){
+    message('createUserMessage',
+      e.message,'error');
+  }
+    updateCreateUserRole();
+}
+  function hideCreateUser(){
+  $('createUserBox').hidden=true;
+  $('newPin').value='';
+}
+
+function updateCreateUserRole(){
+  $('newStore').disabled=
+    $('newRole').value==='vl';
+}
+
+$('newRole').addEventListener(
+  'change',updateCreateUserRole
+);
+async function createUser(){
+  const r=$('newRole').value;
+  const vorname=$('newFirst').value.trim();
+  const nachname=$('newLast').value.trim();
+  const pin=$('newPin').value;
+
+  if(!vorname||!nachname||
+  !/^\d{6}$/.test(pin)){
+    message('createUserMessage',
+      'Bitte Eingaben prüfen','error');
+    return;
+  }
+   try{
+    const result=await api('benutzer_anlegen',{
+      rolle:r,
+      filiale:r==='vl'?null:
+        Number($('newStore').value),
+      vorname:vorname,
+      nachname:nachname,
+      pin:pin
+    });
+
+    hideCreateUser();
+    await loadUsers();
+    message('userMessage',result.message);
+
+  }catch(e){
+    message('createUserMessage',
       e.message,'error');
   }
 }
