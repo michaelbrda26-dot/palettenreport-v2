@@ -1013,6 +1013,21 @@ async function changeStoreStatus(filiale,aktiv){
  );
 
  div.append(name,info,status,last,btn);
+  if(u.rolle!=='admin'){
+  const reset=document.createElement('button');
+  reset.className='secondary';
+  reset.textContent='PIN zurücksetzen';
+  reset.onclick=()=>resetUserPin(u.id);
+  div.appendChild(reset);
+
+  if(role==='admin'){
+    const del=document.createElement('button');
+    del.className='red';
+    del.textContent='Benutzer löschen';
+    del.onclick=()=>deleteUser(u.id);
+    div.appendChild(del);
+  }
+}
  box.appendChild(div);
  }
 
@@ -1184,6 +1199,39 @@ async function createUser(){
   }catch(e){
     message('createUserMessage',
       e.message,'error');
+  }
+}
+ async function resetUserPin(id){
+  const pin=prompt('Neue vorläufige 6-stellige PIN:');
+
+  if(pin===null)return;
+
+  if(!/^\d{6}$/.test(pin)){
+    alert('Die PIN muss 6-stellig sein.');
+    return;
+  }
+
+  if(!confirm('PIN wirklich zurücksetzen?'))return;
+
+  try{
+    const result=await api('pin_reset',{id,pin});
+    alert(result.message);
+    await loadUsers();
+  }catch(e){
+    alert(e.message);
+  }
+}
+ async function deleteUser(id){
+  if(role!=='admin')return;
+
+  if(!confirm('Benutzer endgültig löschen?'))return;
+
+  try{
+    const result=await api('benutzer_loeschen',{id});
+    alert(result.message);
+    await loadUsers();
+  }catch(e){
+    alert(e.message);
   }
 }
 loginRoleChange();
