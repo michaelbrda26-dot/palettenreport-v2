@@ -39,7 +39,7 @@ export default async req=>{
 
  const sign=p=>createHmac('sha256',secret).update(p).digest('hex');
 
-  .map(s=>s.filialnummer);
+ 
  const pin=p=>typeof p==='string'&&/^\d{6}$/.test(p);
  const name=n=>typeof n==='string'&&n.trim().length>0&&n.length<=80;
  const id=s=>typeof s==='string'&&/^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(s);
