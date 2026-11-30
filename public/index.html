@@ -1,0 +1,1005 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Palettenreport 2.0</title>
+
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ background:#f0f3f7;
+ font-family:Arial,sans-serif;
+ color:#172333;
+}
+header{
+ background:#0050aa;
+ color:white;
+ padding:20px;
+ text-align:center;
+}
+header h1{margin:0;font-size:26px}
+header p{margin:5px 0 0}
+main{
+ max-width:900px;
+ margin:auto;
+ padding:15px;
+}
+.card{
+ background:white;
+ padding:18px;
+ border-radius:12px;
+ margin-bottom:15px;
+ box-shadow:0 2px 8px #00000012;
+}
+input,select,button{
+ width:100%;
+ padding:13px;
+ margin:6px 0;
+ border-radius:8px;
+ font-size:16px;
+}
+input,select{
+ border:1px solid #ccd3dc;
+ background:white;
+}
+button{
+ background:#0050aa;
+ color:white;
+ border:0;
+ font-weight:bold;
+ cursor:pointer;
+}
+button.secondary{background:#64748b}
+button.green{background:#16803c}
+button.red{background:#c62828}
+.hidden,[hidden]{display:none!important}
+.ok{color:#16803c}
+.error{color:#c62828}
+.warn{color:#b77900}
+.done{
+ text-decoration:line-through;
+ color:#16803c;
+}
+.progress{
+ height:14px;
+ background:#e2e8f0;
+ border-radius:10px;
+ overflow:hidden;
+}
+.progress div{
+ height:100%;
+ background:#16803c;
+}
+.palette{
+ padding:12px 0;
+ border-bottom:1px solid #ddd;
+ overflow-wrap:anywhere;
+}
+small{color:#64748b}
+h2,h3{margin-top:0}
+#reader{width:100%;overflow:hidden}
+</style>
+</head>
+<body>
+
+<header>
+<h1>Palettenreport 2.0</h1>
+<p>Filial- und Bezirksverwaltung</p>
+</header>
+
+<main>
+  <section id="loginBox" class="card">
+<h2>Anmelden</h2>
+
+<label>Funktion</label>
+<select id="loginRole" onchange="loginRoleChange()">
+<option value="mitarbeiter">Mitarbeiter</option>
+<option value="filialleitung">Filialleitung</option>
+<option value="vl">Verkaufsleitung (VL)</option>
+<option value="admin">Admin</option>
+</select>
+
+<div id="loginStoreBox">
+<label>Filiale</label>
+<select id="loginStore">
+<option value="239">239</option>
+<option value="313">313</option>
+<option value="466" selected>466</option>
+<option value="591">591</option>
+<option value="615">615</option>
+</select>
+</div>
+
+<input id="loginFirst" placeholder="Vorname">
+<input id="loginLast" placeholder="Nachname">
+<input id="loginPin" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Persönliche PIN">
+
+<button onclick="login()">Anmelden</button>
+
+<button class="secondary"
+onclick="showRegister()">
+Erstmalig registrieren
+</button>
+
+<p id="loginMessage"></p>
+</section>
+
+<section id="registerBox" class="card" hidden>
+<h2>Mitarbeiter registrieren</h2>
+
+<label>Filiale</label>
+<select id="regStore">
+<option value="239">239</option>
+<option value="313">313</option>
+<option value="466" selected>466</option>
+<option value="591">591</option>
+<option value="615">615</option>
+</select>
+
+<input id="regFirst" placeholder="Vorname">
+<input id="regLast" placeholder="Nachname">
+
+<input id="regCode" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Aktivierungscode">
+
+<input id="regPin" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Eigene PIN erstellen">
+
+<input id="regPin2" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Eigene PIN wiederholen">
+
+<button class="green" onclick="register()">
+Registrieren
+</button>
+
+<button class="secondary" onclick="showLogin()">
+Zurück zur Anmeldung
+</button>
+
+<p id="regMessage"></p>
+</section>
+<section id="appBox" hidden>
+
+<div class="card">
+<h2 id="welcome"></h2>
+<p id="roleInfo"></p>
+
+<button class="secondary" onclick="logout()">
+Abmelden
+</button>
+
+<div id="storeSelectBox" hidden>
+<label>Filiale auswählen</label>
+<select id="activeStore" onchange="refresh()">
+</select>
+</div>
+
+<label>Reportdatum</label>
+<input id="reportDate" type="date"
+onchange="refresh()">
+
+<button onclick="refresh()">
+Aktualisieren
+</button>
+</div>
+
+<div id="dashboardBox" class="card" hidden>
+<h2>VL-Bezirksübersicht</h2>
+<div id="dashboardList"></div>
+</div>
+
+<div class="card">
+<h2>Palettenkontrolle</h2>
+<p id="summary"></p>
+
+<div class="progress">
+<div id="progressBar" style="width:0%"></div>
+</div>
+
+<div id="scanBox">
+<h3 style="margin-top:20px">Palette scannen</h3>
+
+<button class="green" onclick="startCamera()">
+Kamera starten
+</button>
+
+<button class="secondary" onclick="stopCamera()">
+Kamera stoppen
+</button>
+
+<div id="reader"></div>
+
+<input id="huInput"
+inputmode="numeric"
+placeholder="HU-Nummer manuell eingeben">
+
+<button onclick="manualScan()">
+HU kontrollieren
+</button>
+</div>
+
+<p id="scanMessage"></p>
+</div>
+
+<div class="card">
+<h2>Offene Paletten</h2>
+<div id="openList"></div>
+</div>
+
+<div class="card">
+<h2>Kontrollierte Paletten</h2>
+<div id="doneList"></div>
+</div>
+
+<div class="card">
+<h2>Vorlieferungen</h2>
+<p id="earlyCount"></p>
+<div id="earlyList"></div>
+</div>
+
+<div id="importBox" class="card" hidden>
+<h2>Palettenreport importieren</h2>
+
+<input id="csvFile" type="file"
+accept=".csv,text/csv">
+
+<button onclick="importCSV()">
+CSV importieren
+</button>
+
+<p id="importMessage"></p>
+</div>
+<div id="adminBox" class="card" hidden>
+<h2>Admin-Verwaltung</h2>
+
+<h3>Filialverwaltung</h3>
+<p>Filialen aktivieren oder deaktivieren</p>
+
+<div id="adminStoreList"></div>
+<p id="adminMessage"></p>
+</div>
+
+<div id="userBox" class="card" hidden>
+<h2>Benutzerverwaltung</h2>
+
+<button onclick="loadUsers()">
+Benutzer aktualisieren
+</button>
+
+<div id="userFilterBox" hidden>
+<label>Filiale filtern</label>
+<select id="userFilter" onchange="loadUsers()">
+<option value="all">Alle Filialen</option>
+<option value="239">239</option>
+<option value="313">313</option>
+<option value="466">466</option>
+<option value="591">591</option>
+<option value="615">615</option>
+</select>
+</div>
+
+<div id="userList"></div>
+<p id="userMessage"></p>
+</div>
+
+</section>
+
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+
+<script>
+  const $=id=>document.getElementById(id);
+
+let token='';
+let role='';
+let userName='';
+let userStore=null;
+let camera=null;
+let audio=null;
+let timer=null;
+
+const api=async(action,data={})=>{
+ const r=await fetch('/.netlify/functions/api',{
+ method:'POST',
+ headers:{'Content-Type':'application/json'},
+ body:JSON.stringify({...data,action,token})
+ });
+
+ const result=await r.json();
+
+ if(!r.ok||result.error)
+ throw Error(result.error||'Serverfehler');
+
+ return result;
+};
+
+function message(id,text,type='ok'){
+ $(id).textContent=text;
+ $(id).className=type;
+}
+
+function loginRoleChange(){
+ const r=$('loginRole').value;
+ $('loginStoreBox').hidden=
+ r==='admin'||r==='vl';
+}
+
+function showRegister(){
+ $('loginBox').hidden=true;
+ $('registerBox').hidden=false;
+}
+
+function showLogin(){
+ $('registerBox').hidden=true;
+ $('loginBox').hidden=false;
+}
+
+async function register(){
+ try{
+ const result=await api('register',{
+ filiale:Number($('regStore').value),
+ vorname:$('regFirst').value,
+ nachname:$('regLast').value,
+ code:$('regCode').value,
+ pin:$('regPin').value,
+ pin2:$('regPin2').value
+ });
+
+ $('loginFirst').value=$('regFirst').value;
+ $('loginLast').value=$('regLast').value;
+ $('loginStore').value=$('regStore').value;
+ $('loginRole').value='mitarbeiter';
+
+ $('regPin').value='';
+ $('regPin2').value='';
+ $('regCode').value='';
+
+ showLogin();
+ loginRoleChange();
+
+ message('loginMessage',
+ 'Registrierung erfolgreich. Bitte anmelden.');
+
+ }catch(e){
+ message('regMessage',e.message,'error');
+ }
+}
+
+async function login(){
+ try{
+ const r=$('loginRole').value;
+
+ const result=await api('login',{
+ filiale:r==='admin'||r==='vl'
+ ?null:Number($('loginStore').value),
+ vorname:$('loginFirst').value,
+ nachname:$('loginLast').value,
+ pin:$('loginPin').value
+ });
+
+ token=result.token;
+ role=result.role;
+ userName=result.name;
+ userStore=result.filiale;
+
+ $('loginPin').value='';
+
+ await openApp();
+
+ }catch(e){
+ message('loginMessage',e.message,'error');
+ }
+}
+  function today(){
+ return new Intl.DateTimeFormat('sv-SE',{
+ timeZone:'Europe/Vienna'
+ }).format(new Date());
+}
+
+function currentStore(){
+ return Number($('activeStore').value||userStore);
+}
+
+function context(){
+ return {
+ filiale:currentStore(),
+ date:$('reportDate').value
+ };
+}
+
+async function openApp(){
+ const stores=await api('filialen');
+ const global=role==='admin'||role==='vl';
+ const manager=role==='admin'||role==='filialleitung';
+
+ $('welcome').textContent='Hallo '+userName;
+ $('roleInfo').textContent={
+ mitarbeiter:'Mitarbeiter',
+ filialleitung:'Filialleitung',
+ vl:'Verkaufsleitung',
+ admin:'Administrator'
+ }[role];
+
+ $('activeStore').replaceChildren();
+
+ for(const s of stores){
+ const o=document.createElement('option');
+ o.value=s.filialnummer;
+ o.textContent='Filiale '+s.filialnummer+
+ (s.aktiv?'':' (inaktiv)');
+ $('activeStore').appendChild(o);
+ }
+
+ $('activeStore').value=String(
+ userStore||466
+ );
+
+ $('storeSelectBox').hidden=!global;
+ $('dashboardBox').hidden=!global;
+ $('scanBox').hidden=role==='vl';
+ $('importBox').hidden=!manager;
+ $('adminBox').hidden=role!=='admin';
+ $('userBox').hidden=!manager;
+ $('userFilterBox').hidden=role!=='admin';
+
+ $('reportDate').value=today();
+
+ $('loginBox').hidden=true;
+ $('registerBox').hidden=true;
+ $('appBox').hidden=false;
+
+ await refresh();
+
+ if(manager)await loadUsers();
+
+ clearInterval(timer);
+ timer=setInterval(()=>{
+ if(token)refresh();
+ },5000);
+}
+
+async function logout(){
+ clearInterval(timer);
+ token='';
+ await stopCamera();
+ role='';
+ userName='';
+ userStore=null;
+ $('appBox').hidden=true;
+ showLogin();
+ message('loginMessage','Abgemeldet');
+}
+  let refreshing=false;
+
+function renderPalettes(id,rows,done){
+ const box=$(id);
+ box.replaceChildren();
+
+ if(!rows.length){
+ box.textContent='Keine Paletten';
+ return;
+ }
+
+ for(const p of rows){
+ const div=document.createElement('div');
+ div.className='palette';
+
+ const hu=document.createElement('strong');
+ hu.textContent=p.hu_nummer;
+ if(done)hu.className='done';
+
+ const info=document.createElement('p');
+ info.textContent=p.bereich||'';
+
+ div.append(hu,info);
+
+ if(done){
+ const details=document.createElement('small');
+ details.textContent=(p.gescannt_von||'')+
+ (p.scan_zeit?' · '+new Date(p.scan_zeit)
+ .toLocaleString('de-AT'):'');
+ div.appendChild(details);
+
+ if(role==='admin'||role==='filialleitung'){
+ const btn=document.createElement('button');
+ btn.className='secondary';
+ btn.textContent='Kontrolle zurücksetzen';
+ btn.onclick=()=>undoScan(p.hu_nummer);
+ div.appendChild(btn);
+ }
+ }
+
+ box.appendChild(div);
+ }
+}
+
+async function refresh(){
+ if(!token||refreshing)return;
+ refreshing=true;
+
+ const ctx=context();
+ const session=token;
+
+ try{
+ const [rows,early]=await Promise.all([
+ api('list',ctx),
+ api('vorlieferungen',ctx)
+ ]);
+
+ if(session!==token||
+ ctx.filiale!==currentStore()||
+ ctx.date!==$('reportDate').value)return;
+
+ const done=rows.filter(p=>p.status==='Erledigt');
+ const open=rows.filter(p=>p.status!=='Erledigt');
+
+ const percent=rows.length
+ ?Math.round(done.length/rows.length*100):0;
+
+ $('summary').textContent=
+ done.length+' von '+rows.length+
+ ' kontrolliert · '+percent+'%';
+
+ $('progressBar').style.width=percent+'%';
+
+ renderPalettes('openList',open,false);
+ renderPalettes('doneList',done,true);
+
+ $('earlyCount').textContent=
+ early.length+' Vorlieferungen';
+
+ renderPalettes('earlyList',early,false);
+
+ if(role==='admin'||role==='vl')
+ await loadDashboard();
+
+ }catch(e){
+ if(session===token)
+ message('scanMessage',e.message,'error');
+ }finally{
+ refreshing=false;
+ }
+}
+  let scanning=false;
+let lastScan='';
+let lastScanTime=0;
+
+function initAudio(){
+ try{
+ if(!audio){
+ const AC=window.AudioContext||
+ window.webkitAudioContext;
+ audio=new AC();
+ }
+ audio.resume().catch(()=>{});
+ }catch(e){}
+}
+
+function beep(ok){
+ if(!audio)return;
+ const osc=audio.createOscillator();
+ const gain=audio.createGain();
+
+ osc.type='sine';
+ osc.frequency.value=ok?1200:330;
+ gain.gain.value=0.15;
+
+ osc.connect(gain);
+ gain.connect(audio.destination);
+
+ osc.start();
+ osc.stop(audio.currentTime+0.25);
+}
+
+async function scanHU(hu){
+ if(scanning||!token||role==='vl')return;
+
+ hu=String(hu).trim();
+ if(!hu)return;
+
+ if(hu===lastScan&&
+ Date.now()-lastScanTime<3000)return;
+
+ lastScan=hu;
+ lastScanTime=Date.now();
+ scanning=true;
+
+ try{
+ const result=await api('scan',{
+ ...context(),hu
+ });
+
+ beep(result.kind==='ok');
+
+ message('scanMessage',
+ result.message,
+ result.kind==='ok'?'ok':'warn');
+
+ await refresh();
+
+ }catch(e){
+ beep(false);
+ message('scanMessage',e.message,'error');
+ }finally{
+ scanning=false;
+ }
+}
+
+function manualScan(){
+ initAudio();
+ const hu=$('huInput').value;
+ $('huInput').value='';
+ scanHU(hu);
+}
+
+async function startCamera(){
+ initAudio();
+ if(camera||role==='vl'||!token)return;
+
+ try{
+ camera=new Html5Qrcode('reader');
+
+ await camera.start(
+ {facingMode:'environment'},
+ {fps:10,qrbox:{width:260,height:130}},
+ text=>scanHU(text),
+ ()=>{}
+ );
+
+ }catch(e){
+ camera=null;
+ $('reader').replaceChildren();
+ message('scanMessage',
+ 'Kamera konnte nicht gestartet werden.',
+ 'error');
+ }
+}
+
+async function stopCamera(){
+ if(!camera)return;
+ try{
+ await camera.stop();
+ camera.clear();
+ }catch(e){}
+ camera=null;
+}
+  function parseCSV(text){
+ text=text.replace(/^\uFEFF/,'');
+ const first=text.split(/\r?\n/)[0];
+ const sep=first.includes(';')?';':',';
+ const rows=[];
+ let row=[],field='',quoted=false;
+
+ for(let i=0;i<text.length;i++){
+ const c=text[i];
+
+ if(c==='"'){
+ if(quoted&&text[i+1]==='"'){
+ field+='"';
+ i++;
+ }else quoted=!quoted;
+ }else if(c===sep&&!quoted){
+ row.push(field);
+ field='';
+ }else if(c==='\n'&&!quoted){
+ row.push(field.replace(/\r$/,''));
+ rows.push(row);
+ row=[];
+ field='';
+ }else field+=c;
+ }
+
+ if(quoted)throw Error('CSV-Format ungültig');
+
+ row.push(field.replace(/\r$/,''));
+ rows.push(row);
+
+ return rows.filter(r=>r.some(v=>v.trim()));
+}
+
+async function importCSV(){
+ const file=$('csvFile').files[0];
+
+ if(!file){
+ message('importMessage',
+ 'Bitte CSV-Datei auswählen','error');
+ return;
+ }
+
+ try{
+ const rows=parseCSV(await file.text());
+ const headers=rows.shift().map(
+ h=>h.trim().toLowerCase()
+ );
+
+ const h=headers.indexOf('hu-nummer');
+ const a=headers.indexOf('bereich');
+
+ if(h<0||a<0)
+ throw Error('HU-Nummer oder Bereich fehlt');
+
+ const data=rows.map(r=>{
+ const hu=(r[h]||'').trim();
+ const area=(r[a]||'').trim();
+
+ if(!/^\d{18}$/.test(hu)||!area)
+ throw Error('Ungültige Palette: '+hu);
+
+ return {hu,area,barcode:'00'+hu};
+ });
+
+ if(new Set(data.map(r=>r.hu)).size!==data.length)
+ throw Error('Doppelte HU-Nummern in der CSV');
+
+ const result=await api('import',{
+ ...context(),rows:data
+ });
+
+ message('importMessage',result.message);
+ $('csvFile').value='';
+ await refresh();
+
+ }catch(e){
+ message('importMessage',e.message,'error');
+ }
+}
+
+async function undoScan(hu){
+ if(!confirm('Kontrolle wirklich zurücksetzen?'))
+ return;
+
+ try{
+ const result=await api('undo',{
+ ...context(),hu
+ });
+
+ message('scanMessage',result.message);
+ await refresh();
+
+ }catch(e){
+ message('scanMessage',e.message,'error');
+ }
+}
+  async function loadDashboard(){
+ const date=$('reportDate').value;
+ const session=token;
+
+ const rows=await api('dashboard',{date});
+
+ if(session!==token||
+ date!==$('reportDate').value)return;
+
+ const box=$('dashboardList');
+ box.replaceChildren();
+
+ for(const s of rows){
+ const div=document.createElement('div');
+ div.className='palette';
+
+ const title=document.createElement('h3');
+ title.textContent='Filiale '+s.filialnummer;
+
+ const status=document.createElement('p');
+ status.textContent=s.aktiv?'Aktiv':'Inaktiv';
+ status.className=s.aktiv?'ok':'warn';
+
+ const info=document.createElement('p');
+ info.textContent=s.erledigt+' von '+
+ s.gesamt+' Paletten kontrolliert';
+
+ const details=document.createElement('p');
+ details.textContent='Offen: '+s.offen+
+ ' | Vorlieferungen: '+s.vorlieferungen;
+
+ const progress=document.createElement('div');
+ progress.className='progress';
+
+ const bar=document.createElement('div');
+ const percent=Math.max(0,Math.min(
+ 100,Number(s.prozent)||0));
+
+ bar.style.width=percent+'%';
+ progress.appendChild(bar);
+
+ const label=document.createElement('p');
+ label.textContent=percent+'% abgeschlossen';
+
+ const btn=document.createElement('button');
+ btn.textContent='Filialreport anzeigen';
+
+ btn.onclick=()=>{
+ $('activeStore').value=s.filialnummer;
+ refresh();
+ $('summary').scrollIntoView({
+ behavior:'smooth'
+ });
+ };
+
+ div.append(title,status,info,details,
+ progress,label,btn);
+
+ box.appendChild(div);
+ }
+
+ if(role==='admin')renderAdminStores(rows);
+}
+  function renderAdminStores(rows){
+ const box=$('adminStoreList');
+ box.replaceChildren();
+
+ for(const s of rows){
+ const div=document.createElement('div');
+ div.className='palette';
+
+ const title=document.createElement('strong');
+ title.textContent='Filiale '+s.filialnummer;
+
+ const status=document.createElement('p');
+ status.textContent=s.aktiv?'Aktiv':'Inaktiv';
+ status.className=s.aktiv?'ok':'warn';
+
+ const btn=document.createElement('button');
+ btn.className=s.aktiv?'red':'green';
+
+ btn.textContent=s.aktiv
+ ?'Filiale deaktivieren'
+ :'Filiale aktivieren';
+
+ btn.onclick=()=>changeStoreStatus(
+ s.filialnummer,!s.aktiv
+ );
+
+ div.append(title,status,btn);
+ box.appendChild(div);
+ }
+}
+
+async function changeStoreStatus(filiale,aktiv){
+ if(role!=='admin')return;
+
+ const action=aktiv?'aktivieren':'deaktivieren';
+
+ if(!confirm('Filiale '+filiale+
+ ' wirklich '+action+'?'))return;
+
+ try{
+ const result=await api('filiale_status',{
+ filiale,aktiv
+ });
+
+ message('adminMessage',result.message);
+
+ const stores=await api('filialen');
+
+ for(const s of stores){
+ const option=Array.from(
+ $('activeStore').options
+ ).find(o=>Number(o.value)===s.filialnummer);
+
+ if(option){
+ option.textContent='Filiale '+s.filialnummer+
+ (s.aktiv?'':' (inaktiv)');
+ }
+ }
+
+ await loadDashboard();
+ await refresh();
+
+ }catch(e){
+ message('adminMessage',e.message,'error');
+ }
+}
+  async function loadUsers(){
+ if(role!=='admin'&&role!=='filialleitung')return;
+
+ try{
+ let rows=await api('benutzer');
+
+ const filter=$('userFilter').value;
+
+ if(role==='admin'&&filter!=='all'){
+ rows=rows.filter(u=>
+ String(u.filialnummer)===filter);
+ }
+
+ const box=$('userList');
+ box.replaceChildren();
+
+ for(const u of rows){
+ const div=document.createElement('div');
+ div.className='palette';
+
+ const name=document.createElement('strong');
+ name.textContent=u.vorname+' '+u.nachname;
+
+ const info=document.createElement('p');
+ info.textContent=u.rolle+' | '+
+ (u.filialnummer||'Bezirksweit');
+
+ const status=document.createElement('p');
+ status.textContent=u.aktiv?'Aktiv':'Gesperrt';
+ status.className=u.aktiv?'ok':'error';
+
+ const last=document.createElement('small');
+ last.textContent='Letzte Anmeldung: '+
+ (u.letzter_login
+ ?new Date(u.letzter_login).toLocaleString('de-AT')
+ :'Noch nie');
+
+ const btn=document.createElement('button');
+ btn.className=u.aktiv?'red':'green';
+ btn.textContent=u.aktiv
+ ?'Benutzer sperren'
+ :'Benutzer freischalten';
+
+ btn.onclick=()=>changeUserStatus(
+ u.id,!u.aktiv
+ );
+
+ div.append(name,info,status,last,btn);
+ box.appendChild(div);
+ }
+
+ }catch(e){
+ message('userMessage',e.message,'error');
+ }
+}
+
+async function changeUserStatus(id,aktiv){
+ if(!confirm('Benutzerstatus wirklich ändern?'))
+ return;
+
+ try{
+ const result=await api('benutzer_status',{
+ id,aktiv
+ });
+
+ message('userMessage',result.message);
+ await loadUsers();
+
+ }catch(e){
+ message('userMessage',e.message,'error');
+ }
+}
+  $('huInput').addEventListener('keydown',e=>{
+ if(e.key==='Enter'){
+ e.preventDefault();
+ manualScan();
+ }
+});
+
+$('loginPin').addEventListener('keydown',e=>{
+ if(e.key==='Enter'){
+ e.preventDefault();
+ login();
+ }
+});
+
+$('activeStore').addEventListener('change',()=>{
+ stopCamera();
+ lastScan='';
+});
+
+$('reportDate').addEventListener('change',()=>{
+ stopCamera();
+ lastScan='';
+});
+
+window.addEventListener('pagehide',()=>{
+ clearInterval(timer);
+ stopCamera();
+});
+
+loginRoleChange();
+
+</script>
+</body>
+</html>
