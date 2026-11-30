@@ -28,7 +28,12 @@ export default async req=>{
  },
  body:body===undefined?undefined:JSON.stringify(body)
  });
- if(!r.ok)throw Error('Datenbankfehler');
+ if(!r.ok){
+ const err=await r.json().catch(()=>({}));
+ console.error('Supabase HTTP:',r.status,
+ 'Fehlercode:',err.code||'unbekannt');
+ throw Error('Datenbankfehler');
+}
  return r.json();
  };
 
