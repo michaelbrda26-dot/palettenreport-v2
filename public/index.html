@@ -170,7 +170,36 @@ Zurück zur Anmeldung
 <div class="card">
 <h2 id="welcome"></h2>
 <p id="roleInfo"></p>
+<button class="secondary" onclick="showPinChange()">
+Eigene PIN ändern
+</button>
+ <div id="pinChangeBox" hidden>
 
+<h3>PIN ändern</h3>
+
+<input id="pinOld" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Bisherige PIN">
+
+<input id="pinNew" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Neue PIN">
+
+<input id="pinNew2" type="password"
+inputmode="numeric" maxlength="6"
+placeholder="Neue PIN wiederholen">
+
+<button class="green" onclick="changeOwnPin()">
+PIN speichern
+</button>
+
+<button class="secondary" onclick="hidePinChange()">
+Abbrechen
+</button>
+
+<p id="pinChangeMessage"></p>
+
+</div>
 <button class="secondary" onclick="logout()">
 Abmelden
 </button>
@@ -389,7 +418,16 @@ async function login(){
  userStore=result.filiale;
 
  $('loginPin').value='';
-
+if(result.pin_aendern){
+  $('loginBox').hidden=true;
+  $('registerBox').hidden=true;
+  $('appBox').hidden=true;
+  document.body.appendChild($('pinChangeBox'));
+  showPinChange();
+  message('pinChangeMessage',
+    'Bitte zuerst deine PIN ändern.');
+  return;
+}
  await openApp();
 
  }catch(e){
@@ -995,7 +1033,49 @@ window.addEventListener('pagehide',()=>{
  clearInterval(timer);
  stopCamera();
 });
+function showPinChange(){
+  $('pinChangeBox').hidden=false;
+  $('pinOld').focus();
+}
 
+function hidePinChange(){
+  $('pinChangeBox').hidden=true;
+  $('pinOld').value='';
+  $('pinNew').value='';
+  $('pinNew2').value='';
+  $('pinChangeMessage').textContent='';
+}async function changeOwnPin(){
+  const alt=$('pinOld').value;
+  const neu=$('pinNew').value;
+  const neu2=$('pinNew2').value;
+
+  try{
+    const result=await api('pin_aendern',{
+      alt,neu,neu2
+    });
+
+    function hidePinChange(){
+  $('pinChangeBox').hidden=true;
+  $('pinOld').value='';
+  $('pinNew').value='';
+  $('pinNew2').value='';
+  $('pinChangeMessage').textContent='';
+
+  $('appBox').appendChild($('pinChangeBox'));
+
+  if($('appBox').hidden){
+    logout();
+  }
+}
+    logout();
+    alert(result.message+
+      '. Bitte erneut anmelden.');
+
+  }catch(e){
+    message('pinChangeMessage',
+      e.message,'error');
+  }
+}
 loginRoleChange();
 
 </script>
